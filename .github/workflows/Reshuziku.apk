@@ -1,0 +1,64 @@
+
+name: Build ResShizuku APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Extract project
+        run: |
+          mkdir -p /tmp/source
+          unzip -q ResShizuku_Rebuilt.zip -d /tmp/source
+
+          APP_FILE=$(find . /tmp/source \
+            \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) \
+            -print -quit)
+
+          if [ -z "$APP_FILE" ]; then
+            echo "Android app module not found"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$(dirname "$APP_FILE")")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ResShizuku-APK
+          path: ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
