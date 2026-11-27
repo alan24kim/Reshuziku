@@ -1,6 +1,4 @@
-      - name: Enable AndroidX
-        run: echo "android.useAndroidX=true" >> gradle.properties
-        working-directory: ${{ env.PROJECT_DIR }}
+
 name: Build ResShizuku APK
 
 on:
@@ -35,10 +33,13 @@ jobs:
       - name: Extract project
         run: |
           mkdir -p /tmp/source
-          unzip -q ResShizuku_Rebuilt.zip -d /tmp/source
+          if [ -f ResShizuku_Rebuilt.zip ]; then
+            unzip -q ResShizuku_Rebuilt.zip -d /tmp/source
+          fi
 
-          APP_FILE=$(find . /tmp/source \
+          APP_FILE=$(find /tmp/source . \
             \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) \
+            -not -path './.git/*' \
             -print -quit)
 
           if [ -z "$APP_FILE" ]; then
@@ -54,6 +55,12 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Enable AndroidX
+        run: |
+          touch gradle.properties
+          grep -qxF 'android.useAndroidX=true' gradle.properties || echo 'android.useAndroidX=true' >> gradle.properties
+        working-directory: ${{ env.PROJECT_DIR }}
+
       - name: Build APK
         run: gradle --no-daemon assembleDebug
         working-directory: ${{ env.PROJECT_DIR }}
@@ -62,6 +69,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ResShizuku-APK
-          path: ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
