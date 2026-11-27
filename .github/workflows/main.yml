@@ -1,4 +1,6 @@
-
+      - name: Enable AndroidX
+        run: echo "android.useAndroidX=true" >> gradle.properties
+        working-directory: ${{ env.PROJECT_DIR }}
 name: Build ResShizuku APK
 
 on:
